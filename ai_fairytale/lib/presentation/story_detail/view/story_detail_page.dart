@@ -1,0 +1,553 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../data/models/chapter_model.dart';
+import '../bloc/story_detail_bloc.dart';
+
+class StoryDetailPage extends StatelessWidget {
+  const StoryDetailPage({super.key, required this.storyTitle});
+  final String storyTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F2F7),
+      appBar: AppBar(
+        title: Text(
+          storyTitle,
+          style: const TextStyle(color: Colors.black, fontSize: 18),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        elevation: 0.5,
+      ),
+      body: SafeArea(
+        child: BlocBuilder<StoryDetailBloc, StoryDetailState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (state.chapters.isEmpty) {
+              return Column(
+                children: const [
+                  Expanded(child: _EmptyView()),
+                  _PromptInputBar(isFirst: true),
+                ],
+              );
+            }
+            return const _ChapterPagingView();
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyView extends StatelessWidget {
+  const _EmptyView();
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.menu_book_outlined,
+            size: 50,
+            color: Color(0xFFC7C7CC),
+          ),
+          SizedBox(height: 12),
+          Text(
+            '아직 챕터가 없습니다',
+            style: TextStyle(color: Colors.grey, fontSize: 16),
+          ),
+          SizedBox(height: 4),
+          Text(
+            '아래에 원하는 이야기를 입력해보세요!',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChapterPagingView extends StatelessWidget {
+  const _ChapterPagingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
+      builder: (context, state) {
+        final chapter = state.currentChapter;
+        return Column(
+          children: [
+            _PageIndicator(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+                child: Column(
+                  children: [
+                    if (chapter != null) _ChapterContent(chapter: chapter),
+                    if (chapter != null &&
+                        state.isLastPage &&
+                        !state.isCompleted) ...[
+                      const SizedBox(height: 20),
+                      _ChoiceSection(chapter: chapter),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (state.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  state.errorMessage!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ),
+            if (state.isGenerating)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 1.5),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      '이야기를 만들고 있어요...',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PageIndicator extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
+      buildWhen: (p, c) =>
+          p.currentPage != c.currentPage ||
+          p.chapters.length != c.chapters.length,
+      builder: (context, state) {
+        final bloc = context.read<StoryDetailBloc>();
+        final canPrev = state.currentPage > 0;
+        final canNext = state.currentPage < state.chapters.length - 1;
+        return Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                onPressed: canPrev
+                    ? () => bloc.add(const StoryDetailPagePrevious())
+                    : null,
+                icon: Icon(
+                  Icons.chevron_left,
+                  color: canPrev ? Colors.purple : Colors.grey,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '챕터 ${state.currentPage + 1} / ${state.chapters.length}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: canNext
+                    ? () => bloc.add(const StoryDetailPageNext())
+                    : null,
+                icon: Icon(
+                  Icons.chevron_right,
+                  color: canNext ? Colors.purple : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ChapterContent extends StatelessWidget {
+  const _ChapterContent({required this.chapter});
+  final ChapterResponse chapter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          if ((chapter.title ?? '').isNotEmpty)
+            Text(
+              chapter.title!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          if ((chapter.imageUrl ?? '').isNotEmpty) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CachedNetworkImage(
+                imageUrl: chapter.imageUrl!,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                placeholder: (_, _) => Container(
+                  height: 220,
+                  color: const Color(0xFFE5E5EA),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+                errorWidget: (_, _, _) => Container(
+                  height: 220,
+                  color: const Color(0xFFE5E5EA),
+                ),
+              ),
+            ),
+          ],
+          if ((chapter.aiText ?? '').isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              chapter.aiText!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, height: 1.5),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChoiceSection extends StatelessWidget {
+  const _ChoiceSection({required this.chapter});
+  final ChapterResponse chapter;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
+      builder: (context, state) {
+        final bloc = context.read<StoryDetailBloc>();
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (chapter.aiChoices != null &&
+                  chapter.aiChoices!.isNotEmpty) ...[
+                const Text(
+                  '다음 이야기를 선택해주세요',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...chapter.aiChoices!.map(
+                  (choice) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton(
+                      onPressed: state.isGenerating
+                          ? null
+                          : () =>
+                                bloc.add(StoryDetailChoiceSelected(choice)),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: Colors.purple.withValues(alpha: 0.3),
+                        ),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        choice,
+                        style: const TextStyle(color: Colors.purple),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              _OrDivider(),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PromptInputField(
+                      value: state.userPrompt,
+                      onChanged: (v) =>
+                          bloc.add(StoryDetailUserPromptChanged(v)),
+                      hint: '직접 입력하기',
+                      enabled: !state.isGenerating,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed:
+                        state.userPrompt.isEmpty || state.isGenerating
+                        ? null
+                        : () => bloc.add(const StoryDetailGenerateRequested()),
+                    icon: Icon(
+                      Icons.arrow_circle_up,
+                      size: 32,
+                      color: state.userPrompt.isEmpty
+                          ? Colors.grey
+                          : Colors.purple,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _OrDivider(),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: state.isGenerating
+                    ? null
+                    : () => bloc.add(const StoryDetailFinishInputToggled()),
+                icon: const Icon(Icons.check, color: Colors.orange),
+                label: const Text(
+                  '이야기 마무리하기',
+                  style: TextStyle(
+                    color: Colors.orange,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (state.showFinishInput) ...[
+                const SizedBox(height: 8),
+                _PromptInputField(
+                  value: state.finishPrompt,
+                  onChanged: (v) =>
+                      bloc.add(StoryDetailFinishPromptChanged(v)),
+                  hint: '(선택) 마무리 방향 힌트를 입력해주세요...',
+                  maxLines: 4,
+                  border: Colors.orange,
+                  enabled: !state.isGenerating,
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    onPressed: state.isGenerating
+                        ? null
+                        : () =>
+                              bloc.add(const StoryDetailFinishRequested()),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orange,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text(
+                      '이 방향으로 마무리',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OrDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: const [
+        Expanded(child: Divider(color: Color(0xFFD1D1D6))),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            '또는',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ),
+        Expanded(child: Divider(color: Color(0xFFD1D1D6))),
+      ],
+    );
+  }
+}
+
+class _PromptInputField extends StatefulWidget {
+  const _PromptInputField({
+    required this.value,
+    required this.onChanged,
+    required this.hint,
+    this.maxLines = 1,
+    this.border = const Color(0xFFD1D1D6),
+    this.enabled = true,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String hint;
+  final int maxLines;
+  final Color border;
+  final bool enabled;
+
+  @override
+  State<_PromptInputField> createState() => _PromptInputFieldState();
+}
+
+class _PromptInputFieldState extends State<_PromptInputField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PromptInputField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      onChanged: widget.onChanged,
+      enabled: widget.enabled,
+      maxLines: widget.maxLines,
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        filled: true,
+        fillColor: const Color(0xFFF2F2F7),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: widget.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: widget.border),
+        ),
+      ),
+    );
+  }
+}
+
+class _PromptInputBar extends StatelessWidget {
+  const _PromptInputBar({this.isFirst = false});
+  final bool isFirst;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
+      builder: (context, state) {
+        final bloc = context.read<StoryDetailBloc>();
+        return Container(
+          color: Colors.white,
+          child: Column(
+            children: [
+              const Divider(height: 1),
+              if (state.errorMessage != null && isFirst)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text(
+                    state.errorMessage!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _PromptInputField(
+                        value: state.userPrompt,
+                        onChanged: (v) =>
+                            bloc.add(StoryDetailUserPromptChanged(v)),
+                        hint: '이야기를 입력하세요...',
+                        enabled: !state.isGenerating,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (state.isGenerating)
+                      const SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else
+                      IconButton(
+                        onPressed: state.userPrompt.isEmpty
+                            ? null
+                            : () => bloc.add(
+                                const StoryDetailGenerateRequested(),
+                              ),
+                        icon: Icon(
+                          Icons.arrow_circle_up,
+                          size: 36,
+                          color: state.userPrompt.isEmpty
+                              ? Colors.grey
+                              : Colors.purple,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

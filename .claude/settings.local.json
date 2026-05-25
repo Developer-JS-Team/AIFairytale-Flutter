@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter --version)",
+      "Read(//Users/kimjinhyeok/development/flutter/bin/**)",
+      "Read(//opt/homebrew/bin/**)",
+      "Read(//Users/kimjinhyeok/flutter/bin/**)",
+      "Read(//Users/kimjinhyeok/fvm/default/bin/**)",
+      "Read(//Applications/**)",
+      "Bash(~/flutter/bin/flutter --version)",
+      "Bash(~/flutter/bin/flutter pub *)",
+      "Bash(~/flutter/bin/flutter analyze *)"
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+enum LoginTextFieldType { id, password }
