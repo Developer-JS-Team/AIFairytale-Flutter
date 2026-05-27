@@ -90,7 +90,20 @@ class _ChapterPagingView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
                 child: Column(
                   children: [
-                    if (chapter != null) _ChapterContent(chapter: chapter),
+                    if (chapter != null)
+                      Stack(
+                        children: [
+                          _ChapterContent(chapter: chapter),
+                          if (state.isLastPage &&
+                              !state.isCompleted &&
+                              !state.isGenerating)
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: _ChapterMenuButton(chapter: chapter),
+                            ),
+                        ],
+                      ),
                     if (chapter != null &&
                         state.isLastPage &&
                         !state.isCompleted) ...[
@@ -479,6 +492,200 @@ class _PromptInputFieldState extends State<_PromptInputField> {
           borderSide: BorderSide(color: widget.border),
         ),
       ),
+    );
+  }
+}
+
+class _ChapterMenuButton extends StatelessWidget {
+  const _ChapterMenuButton({required this.chapter});
+  final ChapterResponse chapter;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.read<StoryDetailBloc>();
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert, color: Colors.grey),
+      tooltip: '챕터 옵션',
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      onSelected: (value) async {
+        if (value == 'edit') {
+          await _showEditDialog(context, bloc);
+        } else if (value == 'delete') {
+          await _showDeleteDialog(context, bloc);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              Icon(Icons.refresh, size: 18, color: Colors.purple),
+              SizedBox(width: 8),
+              Text('다시 만들기'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: Colors.red),
+              SizedBox(width: 8),
+              Text('삭제', style: TextStyle(color: Colors.red)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showEditDialog(
+    BuildContext context,
+    StoryDetailBloc bloc,
+  ) async {
+    final result = await showDialog<_EditChapterResult>(
+      context: context,
+      builder: (_) => _EditChapterDialog(
+        initialTitle: chapter.title ?? '',
+        initialPrompt: chapter.userPrompt ?? '',
+      ),
+    );
+    if (result == null) return;
+    bloc.add(
+      StoryDetailChapterUpdateRequested(
+        chapterId: chapter.chapterId,
+        userPrompt: result.userPrompt,
+        title: result.title.isEmpty ? null : result.title,
+      ),
+    );
+  }
+
+  Future<void> _showDeleteDialog(
+    BuildContext context,
+    StoryDetailBloc bloc,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('챕터를 삭제할까요?'),
+        content: const Text('삭제한 챕터는 되돌릴 수 없습니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    bloc.add(StoryDetailChapterDeleteRequested(chapter.chapterId));
+  }
+}
+
+class _EditChapterResult {
+  const _EditChapterResult({required this.title, required this.userPrompt});
+  final String title;
+  final String userPrompt;
+}
+
+class _EditChapterDialog extends StatefulWidget {
+  const _EditChapterDialog({
+    required this.initialTitle,
+    required this.initialPrompt,
+  });
+  final String initialTitle;
+  final String initialPrompt;
+
+  @override
+  State<_EditChapterDialog> createState() => _EditChapterDialogState();
+}
+
+class _EditChapterDialogState extends State<_EditChapterDialog> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _promptCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.initialTitle);
+    _promptCtrl = TextEditingController(text: widget.initialPrompt);
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _promptCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('챕터 다시 만들기'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '새로운 프롬프트로 챕터를 다시 생성합니다.',
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _titleCtrl,
+              maxLength: 100,
+              decoration: const InputDecoration(
+                labelText: '제목 (선택)',
+                border: OutlineInputBorder(),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _promptCtrl,
+              maxLines: 4,
+              minLines: 3,
+              decoration: const InputDecoration(
+                labelText: '프롬프트',
+                hintText: '어떤 이야기로 다시 만들까요?',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('취소'),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _promptCtrl,
+          builder: (_, value, _) {
+            final enabled = value.text.trim().isNotEmpty;
+            return TextButton(
+              onPressed: enabled
+                  ? () => Navigator.of(context).pop(
+                      _EditChapterResult(
+                        title: _titleCtrl.text.trim(),
+                        userPrompt: _promptCtrl.text.trim(),
+                      ),
+                    )
+                  : null,
+              child: const Text('다시 만들기'),
+            );
+          },
+        ),
+      ],
     );
   }
 }

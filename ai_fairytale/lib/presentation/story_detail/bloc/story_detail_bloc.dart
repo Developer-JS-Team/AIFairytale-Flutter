@@ -46,6 +46,8 @@ class StoryDetailBloc extends Bloc<StoryDetailEvent, StoryDetailState> {
         }
       },
     );
+    on<StoryDetailChapterUpdateRequested>(_onChapterUpdate);
+    on<StoryDetailChapterDeleteRequested>(_onChapterDelete);
   }
 
   final int _storyId;
@@ -142,6 +144,84 @@ class StoryDetailBloc extends Bloc<StoryDetailEvent, StoryDetailState> {
         state.copyWith(
           isGenerating: false,
           errorMessage: '챕터 생성 중 오류가 발생했습니다.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onChapterUpdate(
+    StoryDetailChapterUpdateRequested event,
+    Emitter<StoryDetailState> emit,
+  ) async {
+    if (event.userPrompt.trim().isEmpty) return;
+    emit(state.copyWith(isGenerating: true, clearError: true));
+    try {
+      final res = await _chapterService.updateChapter(
+        storyId: _storyId,
+        chapterId: event.chapterId,
+        userPrompt: event.userPrompt,
+        title: event.title,
+      );
+      if (res.success) {
+        emit(state.copyWith(isGenerating: false));
+        add(const StoryDetailRequested());
+        return;
+      }
+      emit(
+        state.copyWith(
+          isGenerating: false,
+          errorMessage: res.message ?? '챕터 수정에 실패했습니다.',
+        ),
+      );
+    } catch (_) {
+      emit(
+        state.copyWith(
+          isGenerating: false,
+          errorMessage: '챕터 수정 중 오류가 발생했습니다.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onChapterDelete(
+    StoryDetailChapterDeleteRequested event,
+    Emitter<StoryDetailState> emit,
+  ) async {
+    emit(state.copyWith(isGenerating: true, clearError: true));
+    try {
+      final res = await _chapterService.deleteChapter(
+        storyId: _storyId,
+        chapterId: event.chapterId,
+      );
+      if (res.success) {
+        final remaining = state.chapters
+            .where((c) => c.chapterId != event.chapterId)
+            .toList(growable: false);
+        final nextPage = remaining.isEmpty
+            ? 0
+            : (state.currentPage >= remaining.length
+                  ? remaining.length - 1
+                  : state.currentPage);
+        emit(
+          state.copyWith(
+            isGenerating: false,
+            chapters: remaining,
+            currentPage: nextPage,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          isGenerating: false,
+          errorMessage: res.message ?? '챕터 삭제에 실패했습니다.',
+        ),
+      );
+    } catch (_) {
+      emit(
+        state.copyWith(
+          isGenerating: false,
+          errorMessage: '챕터 삭제 중 오류가 발생했습니다.',
         ),
       );
     }

@@ -61,4 +61,34 @@ class ChapterService {
       (d) => ChapterResponse.fromJson(d as JsonMap),
     );
   }
+
+  Future<ApiResponse<ChapterResponse>> updateChapter({
+    required int storyId,
+    required int chapterId,
+    required String userPrompt,
+    String? title,
+  }) async {
+    final body = <String, dynamic>{'userPrompt': userPrompt};
+    if (title != null && title.isNotEmpty) {
+      body['title'] = title;
+    }
+    final res = await _dio.put<JsonMap>(
+      ApiConstants.chapter(storyId, chapterId),
+      data: body,
+    );
+    return ApiResponse.fromJson(
+      res.data!,
+      (d) => ChapterResponse.fromJson(d as JsonMap),
+    );
+  }
+
+  Future<ApiResponse<EmptyResponse>> deleteChapter({
+    required int storyId,
+    required int chapterId,
+  }) async {
+    final res = await _dio.delete<JsonMap>(
+      ApiConstants.chapter(storyId, chapterId),
+    );
+    return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
+  }
 }

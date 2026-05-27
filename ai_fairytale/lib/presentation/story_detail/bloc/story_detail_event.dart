@@ -50,3 +50,25 @@ class StoryDetailPagePrevious extends StoryDetailEvent {
 class StoryDetailPageNext extends StoryDetailEvent {
   const StoryDetailPageNext();
 }
+
+class StoryDetailChapterUpdateRequested extends StoryDetailEvent {
+  const StoryDetailChapterUpdateRequested({
+    required this.chapterId,
+    required this.userPrompt,
+    this.title,
+  });
+
+  final int chapterId;
+  final String userPrompt;
+  final String? title;
+
+  @override
+  List<Object?> get props => [chapterId, userPrompt, title];
+}
+
+class StoryDetailChapterDeleteRequested extends StoryDetailEvent {
+  const StoryDetailChapterDeleteRequested(this.chapterId);
+  final int chapterId;
+  @override
+  List<Object?> get props => [chapterId];
+}
