@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/storage/token_storage.dart';
+import '../../../data/services/auth_service.dart';
 
 part 'auth_event.dart';
 part 'auth_state.dart';
@@ -11,8 +12,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({
     required TokenStorage tokenStorage,
     required SharedPreferences prefs,
+    required AuthService authService,
   }) : _tokenStorage = tokenStorage,
        _prefs = prefs,
+       _authService = authService,
        super(const AuthState()) {
     on<AuthStarted>(_onStarted);
     on<AuthLoggedIn>(_onLoggedIn);
@@ -21,6 +24,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   final TokenStorage _tokenStorage;
   final SharedPreferences _prefs;
+  final AuthService _authService;
 
   static const _hasLaunchedKey = 'hasLaunchedBefore';
 
@@ -50,6 +54,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthLoggedOut event,
     Emitter<AuthState> emit,
   ) async {
+    final refresh = await _tokenStorage.refreshToken;
+    if (refresh != null) {
+      try {
+        await _authService.signOut(refresh);
+      } catch (_) {
+        // 서버 호출 실패는 무시하고 로컬 토큰만 지워서 로그아웃 처리
+      }
+    }
     await _tokenStorage.clear();
     emit(state.copyWith(status: AuthStatus.unauthenticated));
   }

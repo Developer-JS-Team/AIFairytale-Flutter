@@ -11,6 +11,7 @@ class AuthService {
   final ApiClient _client;
 
   Dio get _dio => _client.publicDio;
+  Dio get _authDio => _client.authenticatedDio;
 
   Future<ApiResponse<LoginResponse>> signIn({
     required String loginId,
@@ -71,6 +72,22 @@ class AuthService {
     final res = await _dio.post<JsonMap>(
       ApiConstants.emailVerify,
       data: {'email': email, 'code': code},
+    );
+    return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
+  }
+
+  Future<ApiResponse<EmptyResponse>> signOut(String refreshToken) async {
+    final res = await _authDio.post<JsonMap>(
+      ApiConstants.signOut,
+      data: {'refreshToken': refreshToken},
+    );
+    return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
+  }
+
+  Future<ApiResponse<EmptyResponse>> withdraw(String password) async {
+    final res = await _authDio.delete<JsonMap>(
+      ApiConstants.withdraw,
+      data: {'password': password},
     );
     return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
   }

@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/di/injection.dart';
+import '../../../data/services/auth_service.dart';
 import '../../../data/services/user_service.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../bloc/setting_bloc.dart';
@@ -176,9 +178,11 @@ class _MenuSection extends StatelessWidget {
                         ],
                       ),
                     );
-                    if (ok == true) {
-                      // TODO: 회원 탈퇴 API 연동 (iOS도 미구현)
-                    }
+                    if (ok != true || !context.mounted) return;
+                    await showDialog<void>(
+                      context: context,
+                      builder: (_) => const _WithdrawDialog(),
+                    );
                   },
                   child: const Padding(
                     padding: EdgeInsets.symmetric(
@@ -519,6 +523,118 @@ class _ActionButton extends StatelessWidget {
                 ),
               ),
       ),
+    );
+  }
+}
+
+class _WithdrawDialog extends StatefulWidget {
+  const _WithdrawDialog();
+
+  @override
+  State<_WithdrawDialog> createState() => _WithdrawDialogState();
+}
+
+class _WithdrawDialogState extends State<_WithdrawDialog> {
+  final _passwordCtrl = TextEditingController();
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final password = _passwordCtrl.text;
+    if (password.isEmpty) {
+      setState(() => _errorMessage = '비밀번호를 입력해주세요.');
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      final res = await getIt<AuthService>().withdraw(password);
+      if (!mounted) return;
+      if (res.success) {
+        Navigator.of(context).pop();
+        context.read<AuthBloc>().add(const AuthLoggedOut());
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = res.message ?? '탈퇴에 실패했습니다.';
+      });
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final status = e.response?.statusCode;
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = status == 400 || status == 401
+            ? '비밀번호가 올바르지 않습니다.'
+            : '탈퇴 중 오류가 발생했습니다. (${status ?? e.type.name})';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = '알 수 없는 오류가 발생했습니다.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('비밀번호 확인'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '회원 탈퇴를 진행하려면 비밀번호를 입력해주세요.',
+            style: TextStyle(fontSize: 13, color: Colors.grey),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passwordCtrl,
+            obscureText: true,
+            autofocus: true,
+            enabled: !_isSubmitting,
+            decoration: const InputDecoration(
+              labelText: '비밀번호',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          if (_errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('취소'),
+        ),
+        TextButton(
+          onPressed: _isSubmitting ? null : _submit,
+          style: TextButton.styleFrom(foregroundColor: Colors.red),
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('탈퇴'),
+        ),
+      ],
     );
   }
 }

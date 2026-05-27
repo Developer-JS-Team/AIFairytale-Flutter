@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/di/injection.dart';
 import '../core/storage/token_storage.dart';
+import '../data/services/auth_service.dart';
 import '../presentation/auth/bloc/auth_bloc.dart';
 import '../presentation/auth/login/view/login_page.dart';
 import '../presentation/root/root_page.dart';
@@ -17,6 +18,7 @@ class AIFairytaleApp extends StatelessWidget {
     final bloc = AuthBloc(
       tokenStorage: getIt<TokenStorage>(),
       prefs: getIt<SharedPreferences>(),
+      authService: getIt<AuthService>(),
     )..add(const AuthStarted());
     return AIFairytaleApp(authBloc: bloc);
   }
