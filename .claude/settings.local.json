@@ -9,7 +9,12 @@
       "Read(//Applications/**)",
       "Bash(~/flutter/bin/flutter --version)",
       "Bash(~/flutter/bin/flutter pub *)",
-      "Bash(~/flutter/bin/flutter analyze *)"
+      "Bash(~/flutter/bin/flutter analyze *)",
+      "WebFetch(domain:jsteam.site)",
+      "Bash(flutter analyze *)",
+      "Read(//Users/kimjinhyeok/**)",
+      "Bash(/Users/kimjinhyeok/Desktop/flutter/bin/flutter analyze *)",
+      "Bash(/Users/kimjinhyeok/flutter/bin/flutter analyze *)"
     ]
   }
 }

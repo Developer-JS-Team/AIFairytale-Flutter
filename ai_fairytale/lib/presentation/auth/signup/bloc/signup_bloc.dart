@@ -32,6 +32,10 @@ class SignUpBloc extends Bloc<SignUpEvent, SignUpState> {
         state.copyWith(
           email: e.value,
           clearEmailAvailable: true,
+          isEmailCodeSent: false,
+          isEmailVerified: false,
+          emailCode: '',
+          clearEmailCodeMessages: true,
         ),
       ),
     );
@@ -53,6 +57,14 @@ class SignUpBloc extends Bloc<SignUpEvent, SignUpState> {
     );
 
     on<SignUpSubmitted>(_onSubmitted);
+
+    on<SignUpEmailCodeChanged>(
+      (e, emit) => emit(
+        state.copyWith(emailCode: e.value, clearEmailCodeMessages: true),
+      ),
+    );
+    on<SignUpSendEmailCode>(_onSendEmailCode);
+    on<SignUpVerifyEmailCode>(_onVerifyEmailCode);
   }
 
   final AuthService _authService;
@@ -166,6 +178,81 @@ class SignUpBloc extends Bloc<SignUpEvent, SignUpState> {
           errorMessage: '알 수 없는 오류가 발생했습니다.',
         ),
       );
+    }
+  }
+
+  Future<void> _onSendEmailCode(
+    SignUpSendEmailCode event,
+    Emitter<SignUpState> emit,
+  ) async {
+    if (!state.canSendEmailCode) return;
+    emit(
+      state.copyWith(
+        isEmailCodeSending: true,
+        clearEmailCodeMessages: true,
+      ),
+    );
+    try {
+      final res = await _authService.sendEmailCode(state.email);
+      if (res.success) {
+        emit(
+          state.copyWith(
+            isEmailCodeSent: true,
+            emailCodeInfoMessage: '인증 코드를 전송했습니다. 메일함을 확인해주세요.',
+          ),
+        );
+      } else {
+        emit(
+          state.copyWith(
+            emailCodeErrorMessage: res.message ?? '인증 코드 전송에 실패했습니다.',
+          ),
+        );
+      }
+    } on DioException catch (e) {
+      emit(state.copyWith(emailCodeErrorMessage: _mapDioError(e)));
+    } catch (_) {
+      emit(state.copyWith(emailCodeErrorMessage: '알 수 없는 오류가 발생했습니다.'));
+    } finally {
+      emit(state.copyWith(isEmailCodeSending: false));
+    }
+  }
+
+  Future<void> _onVerifyEmailCode(
+    SignUpVerifyEmailCode event,
+    Emitter<SignUpState> emit,
+  ) async {
+    if (!state.canVerifyEmailCode) return;
+    emit(
+      state.copyWith(
+        isEmailCodeVerifying: true,
+        clearEmailCodeMessages: true,
+      ),
+    );
+    try {
+      final res = await _authService.verifyEmailCode(
+        email: state.email,
+        code: state.emailCode,
+      );
+      if (res.success) {
+        emit(
+          state.copyWith(
+            isEmailVerified: true,
+            emailCodeInfoMessage: '이메일 인증이 완료되었습니다.',
+          ),
+        );
+      } else {
+        emit(
+          state.copyWith(
+            emailCodeErrorMessage: res.message ?? '인증에 실패했습니다. 코드를 확인해주세요.',
+          ),
+        );
+      }
+    } on DioException catch (e) {
+      emit(state.copyWith(emailCodeErrorMessage: _mapDioError(e)));
+    } catch (_) {
+      emit(state.copyWith(emailCodeErrorMessage: '알 수 없는 오류가 발생했습니다.'));
+    } finally {
+      emit(state.copyWith(isEmailCodeVerifying: false));
     }
   }
 

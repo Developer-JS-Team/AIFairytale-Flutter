@@ -9,6 +9,7 @@ class SignUpState extends Equatable {
     this.email = '',
     this.password = '',
     this.passwordConfirm = '',
+    this.emailCode = '',
     this.status = SignUpStatus.idle,
     this.errorMessage,
     this.isLoginIdChecking = false,
@@ -22,6 +23,12 @@ class SignUpState extends Equatable {
     this.didAttemptEmail = false,
     this.didAttemptPassword = false,
     this.didAttemptPasswordConfirm = false,
+    this.isEmailCodeSending = false,
+    this.isEmailCodeSent = false,
+    this.isEmailCodeVerifying = false,
+    this.isEmailVerified = false,
+    this.emailCodeErrorMessage,
+    this.emailCodeInfoMessage,
   });
 
   final String loginId;
@@ -29,6 +36,7 @@ class SignUpState extends Equatable {
   final String email;
   final String password;
   final String passwordConfirm;
+  final String emailCode;
   final SignUpStatus status;
   final String? errorMessage;
 
@@ -46,6 +54,13 @@ class SignUpState extends Equatable {
   final bool didAttemptPassword;
   final bool didAttemptPasswordConfirm;
 
+  final bool isEmailCodeSending;
+  final bool isEmailCodeSent;
+  final bool isEmailCodeVerifying;
+  final bool isEmailVerified;
+  final String? emailCodeErrorMessage;
+  final String? emailCodeInfoMessage;
+
   bool get isLoading => status == SignUpStatus.loading;
 
   bool get isLoginIdValid =>
@@ -57,6 +72,19 @@ class SignUpState extends Equatable {
   bool get isPasswordValid => password.length >= 4 && password.length <= 30;
   bool get isPasswordMatch =>
       password.isNotEmpty && password == passwordConfirm;
+  bool get isEmailCodeValid => RegExp(r'^[0-9]{6}$').hasMatch(emailCode);
+
+  bool get canSendEmailCode =>
+      isEmailValid &&
+      isEmailAvailable == true &&
+      !isEmailVerified &&
+      !isEmailCodeSending;
+
+  bool get canVerifyEmailCode =>
+      isEmailCodeSent &&
+      isEmailCodeValid &&
+      !isEmailVerified &&
+      !isEmailCodeVerifying;
 
   String? get loginIdErrorMessage {
     if (!didAttemptLoginId || loginId.isEmpty) return null;
@@ -91,6 +119,7 @@ class SignUpState extends Equatable {
 
   String? get emailSuccessMessage {
     if (!didAttemptEmail || !isEmailValid) return null;
+    if (isEmailVerified) return '이메일 인증이 완료되었습니다.';
     return isEmailAvailable == true ? '사용 가능한 이메일입니다.' : null;
   }
 
@@ -115,7 +144,8 @@ class SignUpState extends Equatable {
       isPasswordMatch &&
       isLoginIdAvailable == true &&
       isNicknameAvailable == true &&
-      (email.isEmpty || (isEmailValid && isEmailAvailable == true));
+      (email.isEmpty ||
+          (isEmailValid && isEmailAvailable == true && isEmailVerified));
 
   SignUpState copyWith({
     String? loginId,
@@ -123,6 +153,7 @@ class SignUpState extends Equatable {
     String? email,
     String? password,
     String? passwordConfirm,
+    String? emailCode,
     SignUpStatus? status,
     String? errorMessage,
     bool clearError = false,
@@ -140,6 +171,13 @@ class SignUpState extends Equatable {
     bool? didAttemptEmail,
     bool? didAttemptPassword,
     bool? didAttemptPasswordConfirm,
+    bool? isEmailCodeSending,
+    bool? isEmailCodeSent,
+    bool? isEmailCodeVerifying,
+    bool? isEmailVerified,
+    String? emailCodeErrorMessage,
+    String? emailCodeInfoMessage,
+    bool clearEmailCodeMessages = false,
   }) {
     return SignUpState(
       loginId: loginId ?? this.loginId,
@@ -147,6 +185,7 @@ class SignUpState extends Equatable {
       email: email ?? this.email,
       password: password ?? this.password,
       passwordConfirm: passwordConfirm ?? this.passwordConfirm,
+      emailCode: emailCode ?? this.emailCode,
       status: status ?? this.status,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       isLoginIdChecking: isLoginIdChecking ?? this.isLoginIdChecking,
@@ -167,6 +206,16 @@ class SignUpState extends Equatable {
       didAttemptPassword: didAttemptPassword ?? this.didAttemptPassword,
       didAttemptPasswordConfirm:
           didAttemptPasswordConfirm ?? this.didAttemptPasswordConfirm,
+      isEmailCodeSending: isEmailCodeSending ?? this.isEmailCodeSending,
+      isEmailCodeSent: isEmailCodeSent ?? this.isEmailCodeSent,
+      isEmailCodeVerifying: isEmailCodeVerifying ?? this.isEmailCodeVerifying,
+      isEmailVerified: isEmailVerified ?? this.isEmailVerified,
+      emailCodeErrorMessage: clearEmailCodeMessages
+          ? null
+          : (emailCodeErrorMessage ?? this.emailCodeErrorMessage),
+      emailCodeInfoMessage: clearEmailCodeMessages
+          ? null
+          : (emailCodeInfoMessage ?? this.emailCodeInfoMessage),
     );
   }
 
@@ -177,6 +226,7 @@ class SignUpState extends Equatable {
     email,
     password,
     passwordConfirm,
+    emailCode,
     status,
     errorMessage,
     isLoginIdChecking,
@@ -190,5 +240,11 @@ class SignUpState extends Equatable {
     didAttemptEmail,
     didAttemptPassword,
     didAttemptPasswordConfirm,
+    isEmailCodeSending,
+    isEmailCodeSent,
+    isEmailCodeVerifying,
+    isEmailVerified,
+    emailCodeErrorMessage,
+    emailCodeInfoMessage,
   ];
 }

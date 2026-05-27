@@ -64,3 +64,18 @@ class SignUpPasswordConfirmFocusLost extends SignUpEvent {
 class SignUpSubmitted extends SignUpEvent {
   const SignUpSubmitted();
 }
+
+class SignUpEmailCodeChanged extends SignUpEvent {
+  const SignUpEmailCodeChanged(this.value);
+  final String value;
+  @override
+  List<Object?> get props => [value];
+}
+
+class SignUpSendEmailCode extends SignUpEvent {
+  const SignUpSendEmailCode();
+}
+
+class SignUpVerifyEmailCode extends SignUpEvent {
+  const SignUpVerifyEmailCode();
+}

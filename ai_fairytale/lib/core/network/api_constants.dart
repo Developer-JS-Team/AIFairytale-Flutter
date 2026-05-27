@@ -7,6 +7,8 @@ class ApiConstants {
   static const String checkNickname = '/auth/check/nickname';
   static const String checkEmail = '/auth/check/email';
   static const String tokenRefresh = '/auth/token/refresh';
+  static const String emailSend = '/auth/email/send';
+  static const String emailVerify = '/auth/email/verify';
 
   static const String myProfile = '/users/me';
   static const String changePassword = '/users/me/password';

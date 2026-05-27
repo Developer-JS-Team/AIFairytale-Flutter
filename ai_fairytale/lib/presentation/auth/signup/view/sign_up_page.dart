@@ -128,16 +128,8 @@ class _SignUpViewState extends State<_SignUpView> {
                       errorMessage: state.nicknameErrorMessage,
                       successMessage: state.nicknameSuccessMessage,
                     ),
-                    _fieldWithMessage(
-                      placeholder: '이메일 (선택)',
-                      type: LoginTextFieldType.id,
-                      value: state.email,
-                      onChanged: (v) => bloc.add(SignUpEmailChanged(v)),
-                      focus: _emailFocus,
-                      isChecking: state.isEmailChecking,
-                      errorMessage: state.emailErrorMessage,
-                      successMessage: state.emailSuccessMessage,
-                    ),
+                    _emailFieldWithSendButton(context, state),
+                    _emailVerificationSection(context, state),
                     _fieldWithMessage(
                       placeholder: '비밀번호 (4~30자)',
                       type: LoginTextFieldType.password,
@@ -216,6 +208,187 @@ class _SignUpViewState extends State<_SignUpView> {
         ),
       ),
     );
+  }
+
+  Widget _emailFieldWithSendButton(BuildContext context, SignUpState state) {
+    final bloc = context.read<SignUpBloc>();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: LoginTextField(
+                    placeholder: '이메일 (선택)',
+                    type: LoginTextFieldType.id,
+                    value: state.email,
+                    onChanged: (v) => bloc.add(SignUpEmailChanged(v)),
+                    focusNode: _emailFocus,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.purple,
+                      side: const BorderSide(color: Colors.purple),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    onPressed:
+                        state.canSendEmailCode && !state.isEmailVerified
+                            ? () => bloc.add(const SignUpSendEmailCode())
+                            : null,
+                    child: state.isEmailCodeSending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(state.isEmailCodeSent ? '재전송' : '인증요청'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+            child: SizedBox(
+              height: 16,
+              child: Builder(
+                builder: (_) {
+                  if (state.isEmailChecking) {
+                    return Row(
+                      children: const [
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 1.5),
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          '확인 중...',
+                          style: TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                      ],
+                    );
+                  }
+                  if (state.emailErrorMessage != null) {
+                    return Text(
+                      state.emailErrorMessage!,
+                      style: const TextStyle(color: Colors.red, fontSize: 12),
+                    );
+                  }
+                  if (state.emailSuccessMessage != null) {
+                    return Text(
+                      state.emailSuccessMessage!,
+                      style: const TextStyle(
+                        color: Colors.green,
+                        fontSize: 12,
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emailVerificationSection(BuildContext context, SignUpState state) {
+    if (!state.isEmailCodeSent || state.isEmailVerified) {
+      if (state.emailCodeErrorMessage != null ||
+          state.emailCodeInfoMessage != null) {
+        return _emailCodeMessage(state);
+      }
+      return const SizedBox.shrink();
+    }
+    final bloc = context.read<SignUpBloc>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: LoginTextField(
+                  placeholder: '인증 코드 6자리',
+                  type: LoginTextFieldType.id,
+                  value: state.emailCode,
+                  onChanged: (v) => bloc.add(SignUpEmailCodeChanged(v)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple,
+                    disabledBackgroundColor:
+                        Colors.purple.withValues(alpha: 0.4),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                  ),
+                  onPressed: state.canVerifyEmailCode
+                      ? () => bloc.add(const SignUpVerifyEmailCode())
+                      : null,
+                  child: state.isEmailCodeVerifying
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('확인'),
+                ),
+              ),
+            ],
+          ),
+          _emailCodeMessage(state),
+        ],
+      ),
+    );
+  }
+
+  Widget _emailCodeMessage(SignUpState state) {
+    if (state.emailCodeErrorMessage != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+        child: Text(
+          state.emailCodeErrorMessage!,
+          style: const TextStyle(color: Colors.red, fontSize: 12),
+        ),
+      );
+    }
+    if (state.emailCodeInfoMessage != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+        child: Text(
+          state.emailCodeInfoMessage!,
+          style: TextStyle(
+            color: state.isEmailVerified ? Colors.green : Colors.grey,
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   Widget _fieldWithMessage({

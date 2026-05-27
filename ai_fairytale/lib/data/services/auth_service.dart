@@ -56,6 +56,25 @@ class AuthService {
   Future<ApiResponse<DuplicateCheckResponse>> checkEmail(String value) =>
       _check(ApiConstants.checkEmail, value);
 
+  Future<ApiResponse<EmptyResponse>> sendEmailCode(String email) async {
+    final res = await _dio.post<JsonMap>(
+      ApiConstants.emailSend,
+      data: {'email': email},
+    );
+    return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
+  }
+
+  Future<ApiResponse<EmptyResponse>> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final res = await _dio.post<JsonMap>(
+      ApiConstants.emailVerify,
+      data: {'email': email, 'code': code},
+    );
+    return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
+  }
+
   Future<ApiResponse<DuplicateCheckResponse>> _check(
     String path,
     String value,
