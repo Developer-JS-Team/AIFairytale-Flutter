@@ -12,6 +12,8 @@ class StoryResponse extends Equatable {
   final String? authorNickname;
   final String? thumbnailUrl;
   final int? maxChapters;
+  final String? characterImageUrl;
+  final String? characterDescription;
   final String? createdAt;
   final String? updatedAt;
 
@@ -25,6 +27,8 @@ class StoryResponse extends Equatable {
     this.authorNickname,
     this.thumbnailUrl,
     this.maxChapters,
+    this.characterImageUrl,
+    this.characterDescription,
     this.createdAt,
     this.updatedAt,
   });
@@ -39,6 +43,8 @@ class StoryResponse extends Equatable {
     authorNickname: json['authorNickname'] as String?,
     thumbnailUrl: json['thumbnailUrl'] as String?,
     maxChapters: (json['maxChapters'] as num?)?.toInt(),
+    characterImageUrl: json['characterImageUrl'] as String?,
+    characterDescription: json['characterDescription'] as String?,
     createdAt: json['createdAt'] as String?,
     updatedAt: json['updatedAt'] as String?,
   );

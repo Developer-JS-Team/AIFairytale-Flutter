@@ -71,4 +71,34 @@ class StoryService {
     final res = await _dio.delete<JsonMap>(ApiConstants.story(storyId));
     return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
   }
+
+  Future<ApiResponse<StoryResponse>> uploadCharacter({
+    required int storyId,
+    required String filePath,
+  }) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(
+        filePath,
+        filename: 'character.jpg',
+      ),
+    });
+    final res = await _dio.post<JsonMap>(
+      ApiConstants.storyCharacter(storyId),
+      data: formData,
+    );
+    return ApiResponse.fromJson(
+      res.data!,
+      (d) => StoryResponse.fromJson(d as JsonMap),
+    );
+  }
+
+  Future<ApiResponse<StoryResponse>> deleteCharacter(int storyId) async {
+    final res = await _dio.delete<JsonMap>(
+      ApiConstants.storyCharacter(storyId),
+    );
+    return ApiResponse.fromJson(
+      res.data!,
+      (d) => StoryResponse.fromJson(d as JsonMap),
+    );
+  }
 }

@@ -57,7 +57,6 @@ class UserService {
     final res = await _dio.put<JsonMap>(
       ApiConstants.profileImage,
       data: formData,
-      options: Options(contentType: 'multipart/form-data'),
     );
     return ApiResponse.fromJson(res.data!, (_) => const EmptyResponse());
   }

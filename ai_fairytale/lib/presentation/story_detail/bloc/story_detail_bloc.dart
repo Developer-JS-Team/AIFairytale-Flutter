@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../data/models/chapter_model.dart';
@@ -48,6 +49,8 @@ class StoryDetailBloc extends Bloc<StoryDetailEvent, StoryDetailState> {
     );
     on<StoryDetailChapterUpdateRequested>(_onChapterUpdate);
     on<StoryDetailChapterDeleteRequested>(_onChapterDelete);
+    on<StoryDetailCharacterUploadRequested>(_onCharacterUpload);
+    on<StoryDetailCharacterDeleteRequested>(_onCharacterDelete);
   }
 
   final int _storyId;
@@ -78,12 +81,118 @@ class StoryDetailBloc extends Bloc<StoryDetailEvent, StoryDetailState> {
 
     try {
       final story = await _storyService.getStory(_storyId);
-      emit(state.copyWith(storyStatus: story.data?.status));
+      final s = story.data;
+      emit(
+        state.copyWith(
+          storyStatus: s?.status,
+          characterImageUrl: s?.characterImageUrl,
+          characterDescription: s?.characterDescription,
+        ),
+      );
     } catch (_) {
       // ignore
     }
 
     emit(state.copyWith(isLoading: false));
+  }
+
+  Future<void> _onCharacterUpload(
+    StoryDetailCharacterUploadRequested event,
+    Emitter<StoryDetailState> emit,
+  ) async {
+    emit(state.copyWith(isCharacterBusy: true, clearError: true));
+    try {
+      final res = await _storyService.uploadCharacter(
+        storyId: _storyId,
+        filePath: event.filePath,
+      );
+      if (res.success && res.data != null) {
+        emit(
+          state.copyWith(
+            isCharacterBusy: false,
+            characterImageUrl: res.data!.characterImageUrl,
+            characterDescription: res.data!.characterDescription,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: res.message ?? '주인공 등록에 실패했습니다.',
+        ),
+      );
+    } on DioException catch (e) {
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: _describeDioError(e, '주인공 등록'),
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: '주인공 등록 중 오류가 발생했습니다: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onCharacterDelete(
+    StoryDetailCharacterDeleteRequested event,
+    Emitter<StoryDetailState> emit,
+  ) async {
+    emit(state.copyWith(isCharacterBusy: true, clearError: true));
+    try {
+      final res = await _storyService.deleteCharacter(_storyId);
+      if (res.success) {
+        emit(
+          state.copyWith(
+            isCharacterBusy: false,
+            clearCharacter: true,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: res.message ?? '주인공 삭제에 실패했습니다.',
+        ),
+      );
+    } on DioException catch (e) {
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: _describeDioError(e, '주인공 삭제'),
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isCharacterBusy: false,
+          errorMessage: '주인공 삭제 중 오류가 발생했습니다: $e',
+        ),
+      );
+    }
+  }
+
+  String _describeDioError(DioException e, String action) {
+    final status = e.response?.statusCode;
+    final data = e.response?.data;
+    String? serverMsg;
+    if (data is Map && data['message'] is String) {
+      serverMsg = data['message'] as String;
+    }
+    if (status != null) {
+      return '$action 실패 ($status) ${serverMsg ?? e.message ?? ''}'.trim();
+    }
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout) {
+      return '네트워크 연결을 확인해주세요.';
+    }
+    return '$action 중 오류: ${e.message ?? e.type.name}';
   }
 
   Future<void> _onGenerate(

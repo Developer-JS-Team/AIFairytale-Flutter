@@ -111,10 +111,8 @@ class _HomeView extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => BlocProvider.value(
-        value: bloc,
-        child: const _CreateStorySheet(),
-      ),
+      builder: (_) =>
+          BlocProvider.value(value: bloc, child: const _CreateStorySheet()),
     ).whenComplete(() {
       if (bloc.state.showCreateSheet) {
         bloc.add(const HomeCreateSheetToggled(false));
@@ -131,10 +129,8 @@ class _HomeView extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => BlocProvider.value(
-        value: bloc,
-        child: const _EditStorySheet(),
-      ),
+      builder: (_) =>
+          BlocProvider.value(value: bloc, child: const _EditStorySheet()),
     ).whenComplete(() {
       if (bloc.state.showEditSheet) {
         bloc.add(const HomeEditCancelled());
@@ -168,8 +164,7 @@ class _StoryList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<HomeBloc, HomeState>(
-      buildWhen: (p, c) =>
-          p.isLoading != c.isLoading || p.stories != c.stories,
+      buildWhen: (p, c) => p.isLoading != c.isLoading || p.stories != c.stories,
       builder: (context, state) {
         if (state.isLoading) {
           return const Padding(
@@ -268,8 +263,7 @@ class _StoryCard extends StatelessWidget {
                             imageUrl: story.thumbnailUrl!,
                             fit: BoxFit.cover,
                             placeholder: (_, _) => _thumbnailPlaceholder(),
-                            errorWidget: (_, _, _) =>
-                                _thumbnailPlaceholder(),
+                            errorWidget: (_, _, _) => _thumbnailPlaceholder(),
                           ),
                   ),
                 ),
@@ -322,17 +316,18 @@ class _StoryCard extends StatelessWidget {
             ),
             if ((story.description ?? '').isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(
-                story.description!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              Flexible(
+                child: Text(
+                  story.description!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
               ),
             ],
             const SizedBox(height: 6),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: story.status == 'DRAFT'
                     ? Colors.purple.withValues(alpha: 0.1)
@@ -344,9 +339,7 @@ class _StoryCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: story.status == 'DRAFT'
-                      ? Colors.purple
-                      : Colors.green,
+                  color: story.status == 'DRAFT' ? Colors.purple : Colors.green,
                 ),
               ),
             ),
@@ -370,9 +363,8 @@ class _FloatingButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ElevatedButton.icon(
-      onPressed: () => context.read<HomeBloc>().add(
-        const HomeCreateSheetToggled(true),
-      ),
+      onPressed: () =>
+          context.read<HomeBloc>().add(const HomeCreateSheetToggled(true)),
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.purple,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -632,10 +624,7 @@ class _SheetLabel extends StatelessWidget {
         if (required)
           const Padding(
             padding: EdgeInsets.only(left: 2),
-            child: Text(
-              '*',
-              style: TextStyle(color: Colors.red, fontSize: 12),
-            ),
+            child: Text('*', style: TextStyle(color: Colors.red, fontSize: 12)),
           ),
       ],
     );
@@ -695,11 +684,11 @@ class _SheetTextFieldState extends State<_SheetTextField> {
       maxLines: widget.maxLines,
       decoration: InputDecoration(
         hintText: widget.hint,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }

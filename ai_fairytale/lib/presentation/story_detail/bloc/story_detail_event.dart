@@ -72,3 +72,14 @@ class StoryDetailChapterDeleteRequested extends StoryDetailEvent {
   @override
   List<Object?> get props => [chapterId];
 }
+
+class StoryDetailCharacterUploadRequested extends StoryDetailEvent {
+  const StoryDetailCharacterUploadRequested(this.filePath);
+  final String filePath;
+  @override
+  List<Object?> get props => [filePath];
+}
+
+class StoryDetailCharacterDeleteRequested extends StoryDetailEvent {
+  const StoryDetailCharacterDeleteRequested();
+}

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../data/models/chapter_model.dart';
 import '../bloc/story_detail_bloc.dart';
@@ -8,6 +9,20 @@ import '../bloc/story_detail_bloc.dart';
 class StoryDetailPage extends StatelessWidget {
   const StoryDetailPage({super.key, required this.storyTitle});
   final String storyTitle;
+
+  void _showCharacterSheet(BuildContext context) {
+    final bloc = context.read<StoryDetailBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) =>
+          BlocProvider.value(value: bloc, child: const _CharacterSheet()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +37,40 @@ class StoryDetailPage extends StatelessWidget {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0.5,
+        actions: [
+          BlocBuilder<StoryDetailBloc, StoryDetailState>(
+            buildWhen: (p, c) =>
+                p.characterImageUrl != c.characterImageUrl ||
+                p.isCharacterBusy != c.isCharacterBusy,
+            builder: (context, state) {
+              return IconButton(
+                tooltip: '주인공 캐릭터',
+                onPressed: () => _showCharacterSheet(context),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      state.hasCharacter
+                          ? Icons.person
+                          : Icons.person_add_alt_1_outlined,
+                      color: state.hasCharacter ? Colors.purple : Colors.grey,
+                    ),
+                    if (state.isCharacterBusy)
+                      const Positioned(
+                        right: -4,
+                        bottom: -4,
+                        child: SizedBox(
+                          width: 10,
+                          height: 10,
+                          child: CircularProgressIndicator(strokeWidth: 1.5),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: BlocBuilder<StoryDetailBloc, StoryDetailState>(
@@ -53,11 +102,7 @@ class _EmptyView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.menu_book_outlined,
-            size: 50,
-            color: Color(0xFFC7C7CC),
-          ),
+          Icon(Icons.menu_book_outlined, size: 50, color: Color(0xFFC7C7CC)),
           SizedBox(height: 12),
           Text(
             '아직 챕터가 없습니다',
@@ -226,10 +271,7 @@ class _ChapterContent extends StatelessWidget {
             Text(
               chapter.title!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           if ((chapter.imageUrl ?? '').isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -245,10 +287,8 @@ class _ChapterContent extends StatelessWidget {
                   color: const Color(0xFFE5E5EA),
                   child: const Center(child: CircularProgressIndicator()),
                 ),
-                errorWidget: (_, _, _) => Container(
-                  height: 220,
-                  color: const Color(0xFFE5E5EA),
-                ),
+                errorWidget: (_, _, _) =>
+                    Container(height: 220, color: const Color(0xFFE5E5EA)),
               ),
             ),
           ],
@@ -288,10 +328,7 @@ class _ChoiceSection extends StatelessWidget {
                   chapter.aiChoices!.isNotEmpty) ...[
                 const Text(
                   '다음 이야기를 선택해주세요',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 12),
                 ...chapter.aiChoices!.map(
@@ -300,8 +337,7 @@ class _ChoiceSection extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: state.isGenerating
                           ? null
-                          : () =>
-                                bloc.add(StoryDetailChoiceSelected(choice)),
+                          : () => bloc.add(StoryDetailChoiceSelected(choice)),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(
                           color: Colors.purple.withValues(alpha: 0.3),
@@ -334,8 +370,7 @@ class _ChoiceSection extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    onPressed:
-                        state.userPrompt.isEmpty || state.isGenerating
+                    onPressed: state.userPrompt.isEmpty || state.isGenerating
                         ? null
                         : () => bloc.add(const StoryDetailGenerateRequested()),
                     icon: Icon(
@@ -368,8 +403,7 @@ class _ChoiceSection extends StatelessWidget {
                 const SizedBox(height: 8),
                 _PromptInputField(
                   value: state.finishPrompt,
-                  onChanged: (v) =>
-                      bloc.add(StoryDetailFinishPromptChanged(v)),
+                  onChanged: (v) => bloc.add(StoryDetailFinishPromptChanged(v)),
                   hint: '(선택) 마무리 방향 힌트를 입력해주세요...',
                   maxLines: 4,
                   border: Colors.orange,
@@ -381,8 +415,7 @@ class _ChoiceSection extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: state.isGenerating
                         ? null
-                        : () =>
-                              bloc.add(const StoryDetailFinishRequested()),
+                        : () => bloc.add(const StoryDetailFinishRequested()),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                       shape: const StadiumBorder(),
@@ -410,10 +443,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(child: Divider(color: Color(0xFFD1D1D6))),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            '또는',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
+          child: Text('또는', style: TextStyle(color: Colors.grey, fontSize: 12)),
         ),
         Expanded(child: Divider(color: Color(0xFFD1D1D6))),
       ],
@@ -496,6 +526,197 @@ class _PromptInputFieldState extends State<_PromptInputField> {
   }
 }
 
+class _CharacterSheet extends StatelessWidget {
+  const _CharacterSheet();
+
+  Future<void> _pickAndUpload(BuildContext context) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 800,
+      maxHeight: 800,
+    );
+    if (picked == null || !context.mounted) return;
+    context.read<StoryDetailBloc>().add(
+      StoryDetailCharacterUploadRequested(picked.path),
+    );
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('주인공을 삭제할까요?'),
+        content: const Text('등록된 주인공 이미지와 설명이 삭제됩니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    context.read<StoryDetailBloc>().add(
+      const StoryDetailCharacterDeleteRequested(),
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.85;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: SafeArea(
+          top: false,
+          child: BlocBuilder<StoryDetailBloc, StoryDetailState>(
+            builder: (context, state) {
+              return SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            '주인공 캐릭터',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      const Divider(),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: SizedBox(
+                            width: 180,
+                            height: 180,
+                            child: state.hasCharacter
+                                ? CachedNetworkImage(
+                                    imageUrl: state.characterImageUrl!,
+                                    fit: BoxFit.cover,
+                                    placeholder: (_, _) =>
+                                        _placeholder(loading: true),
+                                    errorWidget: (_, _, _) => _placeholder(),
+                                  )
+                                : _placeholder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if ((state.characterDescription ?? '').isNotEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF2F2F7),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            state.characterDescription!,
+                            style: const TextStyle(fontSize: 13, height: 1.4),
+                          ),
+                        )
+                      else
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4),
+                          child: Text(
+                            '이미지를 등록하면 AI가 자동으로 주인공을 분석해\n이후 챕터 생성에 반영됩니다.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: state.isCharacterBusy
+                              ? null
+                              : () => _pickAndUpload(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.purple,
+                            disabledBackgroundColor: Colors.purple.withValues(
+                              alpha: 0.4,
+                            ),
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: state.isCharacterBusy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.image_outlined),
+                          label: Text(state.hasCharacter ? '이미지 변경' : '이미지 등록'),
+                        ),
+                      ),
+                      if (state.hasCharacter) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: TextButton.icon(
+                            onPressed: state.isCharacterBusy
+                                ? null
+                                : () => _confirmDelete(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.red,
+                            ),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('주인공 삭제'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder({bool loading = false}) {
+    return Container(
+      color: const Color(0xFFE5E5EA),
+      child: Center(
+        child: loading
+            ? const CircularProgressIndicator()
+            : const Icon(Icons.person, color: Color(0xFFC7C7CC), size: 56),
+      ),
+    );
+  }
+}
+
 class _ChapterMenuButton extends StatelessWidget {
   const _ChapterMenuButton({required this.chapter});
   final ChapterResponse chapter;
@@ -506,9 +727,7 @@ class _ChapterMenuButton extends StatelessWidget {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert, color: Colors.grey),
       tooltip: '챕터 옵션',
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onSelected: (value) async {
         if (value == 'edit') {
           await _showEditDialog(context, bloc);
@@ -713,8 +932,10 @@ class _PromptInputBar extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     Expanded(

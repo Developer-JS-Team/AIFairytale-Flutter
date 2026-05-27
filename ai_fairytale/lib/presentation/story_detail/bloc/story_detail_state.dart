@@ -11,6 +11,9 @@ class StoryDetailState extends Equatable {
     this.finishPrompt = '',
     this.isGenerating = false,
     this.showFinishInput = false,
+    this.characterImageUrl,
+    this.characterDescription,
+    this.isCharacterBusy = false,
   });
 
   final List<ChapterResponse> chapters;
@@ -23,6 +26,12 @@ class StoryDetailState extends Equatable {
   final String finishPrompt;
   final bool isGenerating;
   final bool showFinishInput;
+
+  final String? characterImageUrl;
+  final String? characterDescription;
+  final bool isCharacterBusy;
+
+  bool get hasCharacter => (characterImageUrl ?? '').isNotEmpty;
 
   bool get isCompleted => storyStatus == 'COMPLETED';
   bool get isLastPage =>
@@ -44,6 +53,10 @@ class StoryDetailState extends Equatable {
     String? finishPrompt,
     bool? isGenerating,
     bool? showFinishInput,
+    String? characterImageUrl,
+    String? characterDescription,
+    bool clearCharacter = false,
+    bool? isCharacterBusy,
   }) {
     return StoryDetailState(
       chapters: chapters ?? this.chapters,
@@ -56,6 +69,13 @@ class StoryDetailState extends Equatable {
       finishPrompt: finishPrompt ?? this.finishPrompt,
       isGenerating: isGenerating ?? this.isGenerating,
       showFinishInput: showFinishInput ?? this.showFinishInput,
+      characterImageUrl: clearCharacter
+          ? null
+          : (characterImageUrl ?? this.characterImageUrl),
+      characterDescription: clearCharacter
+          ? null
+          : (characterDescription ?? this.characterDescription),
+      isCharacterBusy: isCharacterBusy ?? this.isCharacterBusy,
     );
   }
 
@@ -70,5 +90,8 @@ class StoryDetailState extends Equatable {
     finishPrompt,
     isGenerating,
     showFinishInput,
+    characterImageUrl,
+    characterDescription,
+    isCharacterBusy,
   ];
 }
