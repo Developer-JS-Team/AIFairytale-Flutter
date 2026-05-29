@@ -101,4 +101,37 @@ class StoryService {
       (d) => StoryResponse.fromJson(d as JsonMap),
     );
   }
+
+  Future<ApiResponse<StoryResponse>> updateThumbnail({
+    required int storyId,
+    String? chapterImageUrl,
+    String? filePath,
+  }) async {
+    assert(
+      chapterImageUrl != null || filePath != null,
+      'chapterImageUrl 또는 filePath 중 하나는 필수입니다.',
+    );
+    final FormData formData;
+    if (filePath != null) {
+      formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          filePath,
+          filename: 'thumbnail.jpg',
+        ),
+      });
+    } else {
+      formData = FormData();
+    }
+    final res = await _dio.put<JsonMap>(
+      ApiConstants.storyThumbnail(storyId),
+      data: formData,
+      queryParameters: chapterImageUrl == null
+          ? null
+          : {'chapterImageUrl': chapterImageUrl},
+    );
+    return ApiResponse.fromJson(
+      res.data!,
+      (d) => StoryResponse.fromJson(d as JsonMap),
+    );
+  }
 }

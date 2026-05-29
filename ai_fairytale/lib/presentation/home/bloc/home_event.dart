@@ -85,3 +85,19 @@ class HomeDeleteConfirmed extends HomeEvent {
 class HomeDeleteCancelled extends HomeEvent {
   const HomeDeleteCancelled();
 }
+
+class HomeThumbnailChangeRequested extends HomeEvent {
+  const HomeThumbnailChangeRequested({
+    required this.storyId,
+    this.chapterImageUrl,
+    this.filePath,
+  }) : assert(
+         chapterImageUrl != null || filePath != null,
+         'chapterImageUrl 또는 filePath 중 하나는 필수입니다.',
+       );
+  final int storyId;
+  final String? chapterImageUrl;
+  final String? filePath;
+  @override
+  List<Object?> get props => [storyId, chapterImageUrl, filePath];
+}

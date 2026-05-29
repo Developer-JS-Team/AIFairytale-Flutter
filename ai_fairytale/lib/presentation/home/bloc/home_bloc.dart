@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../data/models/story_model.dart';
@@ -61,6 +62,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       (e, emit) => emit(state.copyWith(clearStoryToDelete: true)),
     );
     on<HomeDeleteConfirmed>(_onDeleteConfirmed);
+    on<HomeThumbnailChangeRequested>(_onThumbnailChange);
   }
 
   final StoryService _storyService;
@@ -150,6 +152,93 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     } catch (_) {
       emit(state.copyWith(isEditing: false));
     }
+  }
+
+  Future<void> _onThumbnailChange(
+    HomeThumbnailChangeRequested event,
+    Emitter<HomeState> emit,
+  ) async {
+    final uploading = {...state.uploadingThumbnailStoryIds, event.storyId};
+    emit(
+      state.copyWith(uploadingThumbnailStoryIds: uploading, clearError: true),
+    );
+    try {
+      final res = await _storyService.updateThumbnail(
+        storyId: event.storyId,
+        chapterImageUrl: event.chapterImageUrl,
+        filePath: event.filePath,
+      );
+      final remaining = {...state.uploadingThumbnailStoryIds}
+        ..remove(event.storyId);
+      if (res.success && res.data != null) {
+        final updated = res.data!;
+        final changed =
+            updated.thumbnailUrl != null &&
+            updated.thumbnailUrl != _findStory(event.storyId)?.thumbnailUrl;
+        final next = state.stories
+            .map((s) => s.storyId == event.storyId ? updated : s)
+            .toList(growable: false);
+        emit(
+          state.copyWith(
+            stories: next,
+            uploadingThumbnailStoryIds: remaining,
+            errorMessage: changed
+                ? null
+                : '서버가 썸네일을 갱신하지 않았습니다. (응답 thumbnailUrl: ${updated.thumbnailUrl})',
+            clearError: changed,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          uploadingThumbnailStoryIds: remaining,
+          errorMessage: res.message ?? '썸네일 변경에 실패했습니다.',
+        ),
+      );
+    } on DioException catch (e) {
+      final remaining = {...state.uploadingThumbnailStoryIds}
+        ..remove(event.storyId);
+      emit(
+        state.copyWith(
+          uploadingThumbnailStoryIds: remaining,
+          errorMessage: _describeDioError(e, '썸네일 변경'),
+        ),
+      );
+    } catch (e) {
+      final remaining = {...state.uploadingThumbnailStoryIds}
+        ..remove(event.storyId);
+      emit(
+        state.copyWith(
+          uploadingThumbnailStoryIds: remaining,
+          errorMessage: '썸네일 변경 중 오류: $e',
+        ),
+      );
+    }
+  }
+
+  StoryResponse? _findStory(int storyId) {
+    for (final s in state.stories) {
+      if (s.storyId == storyId) return s;
+    }
+    return null;
+  }
+
+  String _describeDioError(DioException e, String action) {
+    final status = e.response?.statusCode;
+    final data = e.response?.data;
+    String? serverMsg;
+    if (data is Map && data['message'] is String) {
+      serverMsg = data['message'] as String;
+    }
+    if (status != null) {
+      return '$action 실패 ($status) ${serverMsg ?? e.message ?? ''}'.trim();
+    }
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout) {
+      return '네트워크 연결을 확인해주세요.';
+    }
+    return '$action 중 오류: ${e.message ?? e.type.name}';
   }
 
   Future<void> _onDeleteConfirmed(

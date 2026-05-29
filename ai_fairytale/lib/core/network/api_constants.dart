@@ -21,6 +21,7 @@ class ApiConstants {
 
   static String story(int id) => '/stories/$id';
   static String storyCharacter(int id) => '/stories/$id/character';
+  static String storyThumbnail(int id) => '/stories/$id/thumbnail';
   static String chapters(int storyId) => '/stories/$storyId/chapters';
   static String chapter(int storyId, int chapterId) =>
       '/stories/$storyId/chapters/$chapterId';

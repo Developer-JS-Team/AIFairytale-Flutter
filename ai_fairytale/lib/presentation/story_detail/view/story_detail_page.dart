@@ -79,12 +79,7 @@ class StoryDetailPage extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             if (state.chapters.isEmpty) {
-              return Column(
-                children: const [
-                  Expanded(child: _EmptyView()),
-                  _PromptInputBar(isFirst: true),
-                ],
-              );
+              return const _EmptyStateView();
             }
             return const _ChapterPagingView();
           },
@@ -94,27 +89,263 @@ class StoryDetailPage extends StatelessWidget {
   }
 }
 
-class _EmptyView extends StatelessWidget {
-  const _EmptyView();
+class _EmptyStateView extends StatelessWidget {
+  const _EmptyStateView();
+
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.menu_book_outlined, size: 50, color: Color(0xFFC7C7CC)),
-          SizedBox(height: 12),
-          Text(
-            '아직 챕터가 없습니다',
-            style: TextStyle(color: Colors.grey, fontSize: 16),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
+      child: BlocBuilder<StoryDetailBloc, StoryDetailState>(
+        builder: (context, state) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (state.hasCharacter) ...[
+                _CharacterCard(
+                  imageUrl: state.characterImageUrl!,
+                  isBusy: state.isCharacterBusy,
+                ),
+                const SizedBox(height: 16),
+              ],
+              const _StartStoryCard(),
+              if (state.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  state.errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CharacterCard extends StatelessWidget {
+  const _CharacterCard({required this.imageUrl, required this.isBusy});
+  final String imageUrl;
+  final bool isBusy;
+
+  Future<void> _change(BuildContext context) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 800,
+      maxHeight: 800,
+    );
+    if (picked == null || !context.mounted) return;
+    context.read<StoryDetailBloc>().add(
+      StoryDetailCharacterUploadRequested(picked.path),
+    );
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('주인공을 삭제할까요?'),
+        content: const Text('등록된 주인공 이미지와 설명이 삭제됩니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('취소'),
           ),
-          SizedBox(height: 4),
-          Text(
-            '아래에 원하는 이야기를 입력해보세요!',
-            style: TextStyle(color: Colors.grey, fontSize: 12),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('삭제'),
           ),
         ],
       ),
+    );
+    if (ok != true || !context.mounted) return;
+    context
+        .read<StoryDetailBloc>()
+        .add(const StoryDetailCharacterDeleteRequested());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: CachedNetworkImage(
+                imageUrl: imageUrl,
+                fit: BoxFit.cover,
+                placeholder: (_, _) =>
+                    Container(color: const Color(0xFFE5E5EA)),
+                errorWidget: (_, _, _) =>
+                    Container(color: const Color(0xFFE5E5EA)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '주인공이 등록되었어요',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  '모든 챕터에 이 캐릭터가 일관되게 등장합니다',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _PillButton(
+            label: '변경',
+            color: Colors.purple,
+            onPressed: isBusy ? null : () => _change(context),
+          ),
+          const SizedBox(width: 6),
+          _PillButton(
+            label: '삭제',
+            color: Colors.red,
+            onPressed: isBusy ? null : () => _delete(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.label,
+    required this.color,
+    required this.onPressed,
+  });
+  final String label;
+  final Color color;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 13)),
+    );
+  }
+}
+
+class _StartStoryCard extends StatelessWidget {
+  const _StartStoryCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
+      builder: (context, state) {
+        final bloc = context.read<StoryDetailBloc>();
+        final canSubmit =
+            state.userPrompt.trim().isNotEmpty && !state.isGenerating;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: Text('✨', style: TextStyle(fontSize: 36))),
+              const SizedBox(height: 8),
+              const Center(
+                child: Text(
+                  '이야기를 시작해볼까요?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Center(
+                child: Text(
+                  '도입부를 입력하면 AI가 이야기를 만들어드려요',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _PromptInputField(
+                value: state.userPrompt,
+                onChanged: (v) => bloc.add(StoryDetailUserPromptChanged(v)),
+                hint: '예) 숲 속 마을에 사는 작은 토끼 이야기. 어느 날 신비로운 빛을 발견하는데...',
+                minLines: 4,
+                maxLines: 6,
+                enabled: !state.isGenerating,
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton(
+                  onPressed: canSubmit
+                      ? () => bloc.add(const StoryDetailGenerateRequested())
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple,
+                    disabledBackgroundColor: Colors.purple.withValues(
+                      alpha: 0.4,
+                    ),
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: state.isGenerating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '이야기 시작하기',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            SizedBox(width: 4),
+                            Icon(Icons.chevron_right, size: 18),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -456,6 +687,7 @@ class _PromptInputField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     required this.hint,
+    this.minLines = 1,
     this.maxLines = 1,
     this.border = const Color(0xFFD1D1D6),
     this.enabled = true,
@@ -464,6 +696,7 @@ class _PromptInputField extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String hint;
+  final int minLines;
   final int maxLines;
   final Color border;
   final bool enabled;
@@ -504,6 +737,7 @@ class _PromptInputFieldState extends State<_PromptInputField> {
       controller: _controller,
       onChanged: widget.onChanged,
       enabled: widget.enabled,
+      minLines: widget.minLines,
       maxLines: widget.maxLines,
       decoration: InputDecoration(
         hintText: widget.hint,
@@ -909,73 +1143,3 @@ class _EditChapterDialogState extends State<_EditChapterDialog> {
   }
 }
 
-class _PromptInputBar extends StatelessWidget {
-  const _PromptInputBar({this.isFirst = false});
-  final bool isFirst;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<StoryDetailBloc, StoryDetailState>(
-      builder: (context, state) {
-        final bloc = context.read<StoryDetailBloc>();
-        return Container(
-          color: Colors.white,
-          child: Column(
-            children: [
-              const Divider(height: 1),
-              if (state.errorMessage != null && isFirst)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text(
-                    state.errorMessage!,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _PromptInputField(
-                        value: state.userPrompt,
-                        onChanged: (v) =>
-                            bloc.add(StoryDetailUserPromptChanged(v)),
-                        hint: '이야기를 입력하세요...',
-                        enabled: !state.isGenerating,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (state.isGenerating)
-                      const SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else
-                      IconButton(
-                        onPressed: state.userPrompt.isEmpty
-                            ? null
-                            : () => bloc.add(
-                                const StoryDetailGenerateRequested(),
-                              ),
-                        icon: Icon(
-                          Icons.arrow_circle_up,
-                          size: 36,
-                          color: state.userPrompt.isEmpty
-                              ? Colors.grey
-                              : Colors.purple,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}

@@ -16,6 +16,7 @@ class HomeState extends Equatable {
     this.editDescription = '',
     this.isEditing = false,
     this.storyToDelete,
+    this.uploadingThumbnailStoryIds = const <int>{},
   });
 
   final List<StoryResponse> stories;
@@ -35,6 +36,11 @@ class HomeState extends Equatable {
   final bool isEditing;
 
   final StoryResponse? storyToDelete;
+
+  final Set<int> uploadingThumbnailStoryIds;
+
+  bool isUploadingThumbnail(int storyId) =>
+      uploadingThumbnailStoryIds.contains(storyId);
 
   bool get isCreateDisabled =>
       newTitle.isEmpty || newDescription.isEmpty || isCreating;
@@ -59,6 +65,7 @@ class HomeState extends Equatable {
     bool? isEditing,
     StoryResponse? storyToDelete,
     bool clearStoryToDelete = false,
+    Set<int>? uploadingThumbnailStoryIds,
   }) {
     return HomeState(
       stories: stories ?? this.stories,
@@ -79,6 +86,8 @@ class HomeState extends Equatable {
       storyToDelete: clearStoryToDelete
           ? null
           : (storyToDelete ?? this.storyToDelete),
+      uploadingThumbnailStoryIds:
+          uploadingThumbnailStoryIds ?? this.uploadingThumbnailStoryIds,
     );
   }
 
@@ -98,5 +107,6 @@ class HomeState extends Equatable {
     editDescription,
     isEditing,
     storyToDelete,
+    uploadingThumbnailStoryIds,
   ];
 }
